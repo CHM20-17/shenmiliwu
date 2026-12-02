@@ -933,65 +933,59 @@
     });
 </script>
 
-<!-- 背景音乐 -->
-<audio id="bgm" src="./queyue.mp3" loop></audio>
-<button onclick="document.getElementById('bgm').play()" style="position:fixed; top:20px; right:20px; z-index:9999; padding:10px 20px; background:#ffd700; color:#000; border:none; border-radius:30px; font-weight:bold; cursor:pointer;">🎵 播放音乐</button>
+<!-- ================= 完美音乐与照片模块 ================= -->
 
-<!-- 上传照片到云端 -->
-<div style="position:fixed; bottom:20px; left:20px; z-index:9999; background:rgba(0,0,0,0.7); padding:15px; border-radius:10px; color:white;">
-    <p style="margin:0 0 10px 0; font-size:14px;">上传你们的专属回忆：</p >
-    <input type="file" id="photoInput" accept="image/*" style="margin-bottom:10px; color:white;">
-    <button id="uploadBtn" style="background:#ffd700; color:#000; border:none; padding:5px 15px; border-radius:5px; cursor:pointer; font-weight:bold;">☁️ 保存到云端</button>
+<!-- 1. 固定音乐播放器 -->
+<audio id="bgm" src="./queyue.mp3" loop></audio>
+<button onclick="document.getElementById('bgm').play()" style="position:fixed; top:20px; right:20px; z-index:9999; padding:10px 20px; background:#ffd700; color:#000; border:none; border-radius:30px; font-weight:bold; cursor:pointer;">🎵 点我播放音乐</button>
+
+<!-- 2. 照片上传框 -->
+<div style="position:fixed; bottom:20px; left:20px; z-index:9999; background:rgba(0,0,0,0.8); padding:15px; border-radius:10px; border: 1px solid #ffd700;">
+    <p style="color:#ffd700; margin:0 0 10px 0; font-size:14px; font-weight:bold;">上传专属照片 (仅限本设备)</p >
+    <input type="file" id="photoInput" accept="image/*" style="color:white; margin-bottom:10px; font-size:12px;">
+    <button onclick="savePhoto()" style="background:#ffd700; color:#000; border:none; padding:5px 15px; border-radius:5px; cursor:pointer; font-weight:bold;">保存照片</button>
 </div>
 
-<script>
-    // 👇👇👇 这里换成你刚才复制的 ImgBB API Key 👇👇👇
-    const IMGBB_API_KEY = "d1693a8acf4ca15c94e89300cfa8cb5c";
+<!-- 3. 照片显示区域 -->
+<div id="photoContainer" style="position:fixed; bottom:120px; left:20px; z-index:9999;"></div>
 
-    // 点击上传按钮
-    document.getElementById('uploadBtn').addEventListener('click', function() {
+<!-- 4. 核心逻辑（绝不崩溃版） -->
+<script>
+    // --- 保存照片逻辑 ---
+    function savePhoto() {
         const fileInput = document.getElementById('photoInput');
         if (fileInput.files.length === 0) {
-            alert("请先选一张照片！");
+            alert("请先选择一张照片！");
             return;
         }
-
         const file = fileInput.files[0];
-        const formData = new FormData();
-        formData.append('image', file);
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            const base64Image = e.target.result;
+            // 把照片永久存进浏览器缓存
+            localStorage.setItem('myXmasPhoto', base64Image);
+            showPhoto(base64Image);
+            alert("🎉 照片保存成功！下次打开网页它还会在！");
+        };
+        reader.readAsDataURL(file);
+    }
 
-        fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                let photoUrl = data.data.url;
-                // 将云端链接永久保存在浏览器缓存中
-                localStorage.setItem('mySpecialPhoto', photoUrl);
-                alert("上传成功！照片已永久保存！");
-                // 重新加载页面，让照片显示出来
-                window.location.reload();
-            } else {
-                alert("上传失败，可能是API Key不对或网络问题。");
-            }
-        })
-        .catch(error => alert("网络错误：" + error));
-    });
+    // --- 显示照片逻辑 ---
+    function showPhoto(src) {
+        const container = document.getElementById('photoContainer');
+        container.innerHTML = `< img src="${src}" style="width:150px; border-radius:10px; border:3px solid gold; box-shadow:0 0 20px gold;">`;
+    }
 
-    // 网页一打开，就去缓存里找照片并显示在左下角
-    window.addEventListener('load', function() {
-        let savedPhoto = localStorage.getItem('mySpecialPhoto');
+    // --- 网页打开时，自动去缓存里找照片 ---
+    window.addEventListener('DOMContentLoaded', function() {
+        const savedPhoto = localStorage.getItem('myXmasPhoto');
         if (savedPhoto) {
-            // 如果找到了，就在页面左下角显示出来
-            let img = document.createElement('img');
-            img.src = savedPhoto;
-            img.style.cssText = "position:fixed; bottom:20px; left:20px; width:150px; border-radius:10px; border:3px solid #ffd700; box-shadow:0 0 20px gold; z-index:9999;";
-            document.body.appendChild(img);
+            showPhoto(savedPhoto);
         }
     });
 </script>
+<!-- ==================================================== -->
 </body>
 
 </html>
