@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Luxury Tree - 照片永久保存・进入播放圣诞歌</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000000; font-family: 'Times New Roman', serif; }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; pointer-events: none;
+            display: flex; flex-direction: column;
+            align-items: center;
+            padding-top: 40px;
+            box-sizing: border-box;
+            transition: opacity 0.5s ease;
+        }
+
+        .ui-hidden { opacity: 0 !important; pointer-events: none !important; }
+
+        #loader {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.8s ease-out;
+        }
+        .loader-text {
+            color: #d4af37; font-size: 14px; letter-spacing: 4px; margin-top: 20px;
+            text-transform: uppercase; font-weight: 100;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 1px solid rgba(212, 175, 55, 0.2);
+            border-top: 1px solid #d4af37; border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 进入页：点击这一次才开始放音乐 */
+        #enter-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 200; background: radial-gradient(circle at 50% 45%, #161004 0%, #000 70%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 26px; transition: opacity 0.9s ease;
+        }
+        #enter-screen .enter-title {
+            color: #fceea7; font-size: 34px; letter-spacing: 8px; font-weight: 400;
+            font-family: 'Cinzel', 'Times New Roman', serif;
+            text-shadow: 0 0 40px rgba(252, 238, 167, 0.45);
+        }
+        #enter-screen .enter-sub {
+            color: rgba(212, 175, 55, 0.65); font-size: 12px; letter-spacing: 2px;
+            text-align: center; line-height: 2;
+        }
+        #enter-btn {
+            background: transparent; border: 1px solid rgba(212, 175, 55, 0.6);
+            color: #d4af37; padding: 14px 46px; cursor: pointer;
+            letter-spacing: 6px; font-size: 12px; font-family: inherit;
+            transition: all 0.5s;
+        }
+        #enter-btn:hover { background: #d4af37; color: #000; box-shadow: 0 0 30px rgba(212, 175, 55, 0.5); }
+        .enter-gone { opacity: 0; pointer-events: none; }
+
+        h1 {
+            color: #fceea7; font-size: 56px; margin: 0; font-weight: 400;
+            letter-spacing: 6px;
+            text-shadow: 0 0 50px rgba(252, 238, 167, 0.6);
+            background: linear-gradient(to bottom, #fff, #eebb66);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            font-family: 'Cinzel', 'Times New Roman', serif;
+            opacity: 0.9;
+            transition: opacity 0.5s ease;
+        }
+
+        .controls-wrapper {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+            z-index: 20;
+            transition: opacity 0.5s ease;
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+
+        .upload-btn {
+            background: rgba(20, 20, 20, 0.6);
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            color: #d4af37;
+            padding: 10px 16px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 10px;
+            transition: all 0.4s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            min-width: 120px;
+            text-align: center;
+            line-height: 1.5;
+            font-family: inherit;
+        }
+        .upload-btn:hover {
+            background: #d4af37;
+            color: #000;
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.5);
+        }
+        .upload-btn.ghost { border-color: rgba(212, 175, 55, 0.22); color: rgba(212, 175, 55, 0.75); }
+
+        .hint-text {
+            color: rgba(212, 175, 55, 0.5);
+            font-size: 9px;
+            letter-spacing: 1px;
+            text-align: right;
+            margin-top: 5px;
+            line-height: 1.8;
+            max-width: 300px;
+        }
+        .hint-text.warn { color: #ff9a6b; }
+
+        input[type="file"] { display: none; }
+
+        #webcam-wrapper {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 280px;
+            height: 210px;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            box-shadow: 0 0 20px rgba(0,0,0,0.9);
+            border-radius: 4px;
+            overflow: hidden;
+            opacity: 1;
+            pointer-events: none;
+            z-index: 50;
+            background: #000;
+            transition: opacity 0.5s ease;
+        }
+
+        #webcam {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+    </style>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+                "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="enter-screen">
+        <div class="enter-title">Merry Christmas</div>
+        <div class="enter-sub">
+            点击进入 · 自动播放《铃儿响叮当》<br>
+            Photos and music stay in this browser
+        </div>
+        <button id="enter-btn">进 入 / ENTER</button>
+    </div>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">Loading Memories</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <h1>Merry Christmas</h1>
+
+        <div class="controls-wrapper">
+            <div class="btn-group">
+                <label class="upload-btn">
+                    选择文件夹<br>Select Folder
+                    <input type="file" id="folder-input" webkitdirectory directory multiple>
+                </label>
+                <label class="upload-btn">
+                    选择照片<br>Select Photos
+                    <input type="file" id="file-input" multiple accept="image/*">
+                </label>
+            </div>
+            <div class="btn-group">
+                <label class="upload-btn ghost">
+                    换个音乐<br>Select Music
+                    <input type="file" id="music-input" accept="audio/*">
+                </label>
+                <button class="upload-btn ghost" id="music-toggle">音乐：开</button>
+            </div>
+            <div class="btn-group">
+                <button class="upload-btn ghost" id="clear-photos">清空照片</button>
+            </div>
+            <div class="hint-text" id="store-hint">还没有照片，点右上角选择你的照片</div>
+            <div class="hint-text" style="opacity: 0.7; font-size: 8px;">按 H 隐藏界面 · 按 M 开关音乐</div>
+        </div>
+    </div>
+
+    <audio id="bgm" loop preload="auto"></audio>
+
+    <div id="webcam-wrapper">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="webcam-preview" style="display:none;"></canvas>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+
+        // --- 核心配置 ---
+        const CONFIG = {
+            colors: {
+                bg: 0x000000,
+                champagneGold: 0xffd966,
+                deepGreen: 0x03180a,
+                accentRed: 0x990000,
+            },
+            particles: {
+                count: 1500,
+                dustCount: 2500,
+                treeHeight: 24,
+                treeRadius: 8
+            },
+            camera: { z: 50 }
+        };
+
+        const STATE = {
+            mode: 'TREE',
+            focusIndex: -1,
+            focusTarget: null,
+            hand: { detected: false, x: 0, y: 0 },
+            rotation: { x: 0, y: 0 }
+        };
+
+        let scene, camera, renderer, composer;
+        let mainGroup;
+        let clock = new THREE.Clock();
+        let particleSystem = [];
+        let photoMeshGroup = new THREE.Group();
+        let handLandmarker, video, webcamCanvas, webcamCtx;
+        let caneTexture;
+
+        /* =========================================================
+           一、本机持久化存储
+           IndexedDB 存原图；不可用时退回 localStorage（自动压成小图）
+           ========================================================= */
+        const PhotoStore = (() => {
+            let db = null;
+            let mode = 'none';
+            const LS_KEY = 'xmas_tree_photos_v1';
+
+            function openDB() {
+                return new Promise((resolve, reject) => {
+                    if (!('indexedDB' in window)) return reject(new Error('no-indexeddb'));
+                    let req;
+                    try {
+                        req = indexedDB.open('xmas-tree-db', 1);
+                    } catch (e) {
+                        return reject(e);
+                    }
+                    req.onupgradeneeded = () => {
+                        const d = req.result;
+                        if (!d.objectStoreNames.contains('photos')) {
+                            d.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
+                        }
+                        if (!d.objectStoreNames.contains('files')) {
+                            d.createObjectStore('files');
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error('idb-open-failed'));
+                    req.onblocked = () => reject(new Error('idb-blocked'));
+                });
+            }
+
+            function run(storeName, txMode, fn) {
+                return new Promise((resolve, reject) => {
+                    const t = db.transaction(storeName, txMode);
+                    const store = t.objectStore(storeName);
+                    let holder;
+                    try {
+                        holder = fn(store);
+                    } catch (e) {
+                        reject(e);
+                        return;
+                    }
+                    t.oncomplete = () => resolve(holder && holder.__req ? holder.__req.result : holder);
+                    t.onerror = () => reject(t.error);
+                    t.onabort = () => reject(t.error || new Error('tx-aborted'));
+                });
+            }
+
+            function reqPromise(request) {
+                return { __req: request };
+            }
+
+            function lsRead() {
+                try {
+                    const raw = localStorage.getItem(LS_KEY);
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) { return []; }
+            }
+            function lsWrite(list) {
+                try {
+                    localStorage.setItem(LS_KEY, JSON.stringify(list));
+                    return true;
+                } catch (e) {
+                    console.warn('localStorage 写入失败：', e);
+                    return false;
+                }
+            }
+
+            return {
+                get mode() { return mode; },
+
+                async init() {
+                    try {
+                        db = await openDB();
+                        mode = 'idb';
+                        console.log('存储方式：IndexedDB');
+                    } catch (e) {
+                        console.warn('IndexedDB 不可用，改用 localStorage：', e);
+                        mode = 'ls';
+                    }
+                    return mode;
+                },
+
+                // 返回 true 表示确实写进本机了
+                async addPhoto(blob, name) {
+                    const item = { name: name || 'photo', type: blob.type || 'image/jpeg', blob };
+
+                    if (mode === 'idb') {
+                        try {
+                            await run('photos', 'readwrite', (store) => reqPromise(store.add(item)));
+                            return true;
+                        } catch (e) {
+                            console.warn('IndexedDB 写入失败，尝试退回 localStorage：', e);
+                            mode = 'ls';
+                        }
+                    }
+
+                    // 兜底：压成小图进 localStorage（900px 不行就降到 640px 再试）
+                    let list = lsRead();
+                    let dataUrl = await shrinkToDataURL(blob, 900, 0.78);
+                    if (!dataUrl) return false;
+                    list.push({ name: item.name, dataUrl });
+                    if (lsWrite(list)) return true;
+
+                    dataUrl = await shrinkToDataURL(blob, 640, 0.7);
+                    if (!dataUrl) return false;
+                    list = lsRead();
+                    list.push({ name: item.name, dataUrl });
+                    return lsWrite(list);
+                },
+
+                async getPhotos() {
+                    if (mode === 'idb') {
+                        try {
+                            const all = await run('photos', 'readonly', (store) => reqPromise(store.getAll()));
+                            return (all || []).map(r => ({ name: r.name, blob: r.blob }));
+                        } catch (e) {
+                            console.warn('IndexedDB 读取失败', e);
+                            return [];
+                        }
+                    }
+                    return lsRead().map(r => ({ name: r.name, dataUrl: r.dataUrl }));
+                },
+
+                async clearPhotos() {
+                    if (mode === 'idb' && db) {
+                        try {
+                            await run('photos', 'readwrite', (store) => reqPromise(store.clear()));
+                        } catch (e) {}
+                    }
+                    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+                },
+
+                async setMusic(blob) {
+                    if (mode !== 'idb') return false;
+                    try {
+                        await run('files', 'readwrite', (store) => {
+                            store.put({ blob, type: blob.type, name: blob.name || 'music' }, 'music');
+                            return null;
+                        });
+                        return true;
+                    } catch (e) {
+                        return false;
+                    }
+                },
+
+                async getMusic() {
+                    if (mode !== 'idb') return null;
+                    try {
+                        const rec = await run('files', 'readonly', (store) => reqPromise(store.get('music')));
+                        return rec ? rec.blob : null;
+                    } catch (e) { return null; }
+                }
+            };
+        })();
+
+        function shrinkToDataURL(blob, maxSide, quality) {
+            return new Promise((resolve) => {
+                const url = URL.createObjectURL(blob);
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const cv = document.createElement('canvas');
+                    cv.width = w; cv.height = h;
+                    cv.getContext('2d').drawImage(img, 0, 0, w, h);
+                    URL.revokeObjectURL(url);
+                    try {
+                        resolve(cv.toDataURL('image/jpeg', quality));
+                    } catch (e) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+                img.src = url;
+            });
+        }
+
+        /* =========================================================
+           二、音乐：《铃儿响叮当》当场合成，点击瞬间就开始
+           有自己存的音乐文件时，优先放你的歌
+           ========================================================= */
+        const Music = (() => {
+            let ac = null;
+            let master = null;
+            let loopTimer = null;
+            let enabled = true;
+            let playingSynth = false;
+
+            let audioEl = null;
+            let objUrl = null;
+            let usingFile = false;
+
+            const N = {
+                G3: 196.00, A3: 220.00, B3: 246.94,
+                C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23,
+                G4: 392.00, A4: 440.00, B4: 493.88,
+                C5: 523.25, D5: 587.33, E5: 659.25
+            };
+
+            // [音名, 拍数]，铃儿响叮当主旋律
+            const MELODY = [
+                ['E4', 1], ['E4', 1], ['E4', 2],
+                ['E4', 1], ['E4', 1], ['E4', 2],
+                ['E4', 1], ['G4', 1], ['C4', 1.5], ['D4', 0.5], ['E4', 4],
+
+                ['F4', 1], ['F4', 1], ['F4', 1.5], ['F4', 0.5],
+                ['F4', 1], ['E4', 1], ['E4', 1], ['E4', 0.5], ['E4', 0.5],
+                ['E4', 1], ['D4', 1], ['D4', 1], ['E4', 1],
+                ['D4', 2], ['G4', 2],
+
+                ['E4', 1], ['E4', 1], ['E4', 2],
+                ['E4', 1], ['E4', 1], ['E4', 2],
+                ['E4', 1], ['G4', 1], ['C4', 1.5], ['D4', 0.5], ['E4', 4],
+
+                ['F4', 1], ['F4', 1], ['F4', 1.5], ['F4', 0.5],
+                ['F4', 1], ['E4', 1], ['E4', 1], ['E4', 0.5], ['E4', 0.5],
+                ['G4', 1], ['G4', 1], ['F4', 1], ['D4', 1],
+                ['C4', 4]
+            ];
+
+            const BASS = [
+                ['C4', 4], ['C4', 4], ['C4', 4], ['F4', 4], ['C4', 4], ['G3', 4],
+                ['C4', 4], ['C4', 4], ['C4', 4], ['F4', 4], ['G3', 4], ['C4', 4]
+            ];
+
+            function setStatus(text) {
+                const el = document.getElementById('music-toggle');
+                if (el) el.textContent = text;
+            }
+
+            function ensureCtx() {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                if (!ac) {
+                    ac = new AC();
+                    master = ac.createGain();
+                    master.gain.value = 0.22;
+                    master.connect(ac.destination);
+                }
+                if (ac.state === 'suspended') {
+                    ac.resume();
+                }
+                return ac;
+            }
+
+            // 一声铃：基音 + 二层泛音，短促衰减，像小铃铛
+            function bell(freq, at, dur, gain) {
+                const osc = ac.createOscillator();
+                const g = ac.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                g.gain.setValueAtTime(0.0001, at);
+                g.gain.linearRampToValueAtTime(gain, at + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+                osc.connect(g).connect(master);
+                osc.start(at);
+                osc.stop(at + dur + 0.05);
+
+                const osc2 = ac.createOscillator();
+                const g2 = ac.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.value = freq * 2.01;
+                g2.gain.setValueAtTime(0.0001, at);
+                g2.gain.linearRampToValueAtTime(gain * 0.28, at + 0.012);
+                g2.gain.exponentialRampToValueAtTime(0.0001, at + dur * 0.55);
+                osc2.connect(g2).connect(master);
+                osc2.start(at);
+                osc2.stop(at + dur);
+            }
+
+            function scheduleMelody() {
+                if (!ac) return;
+                const beat = 0.42;
+                let t = ac.currentTime + 0.08;
+
+                MELODY.forEach(([name, beats]) => {
+                    const dur = beats * beat;
+                    bell(N[name], t, Math.min(dur + 0.35, 1.1), 0.5);
+                    t += dur;
+                });
+
+                const melodyEnd = t;
+
+                // 低音打底，让旋律不空
+                let bt = ac.currentTime + 0.08;
+                BASS.forEach(([name, beats]) => {
+                    const dur = beats * beat;
+                    bell(N[name], bt, Math.min(dur, 1.6), 0.12);
+                    bt += dur;
+                });
+
+                const loopMs = Math.max(1500, (melodyEnd - ac.currentTime - 0.1) * 1000);
+                loopTimer = setTimeout(() => {
+                    loopTimer = null;
+                    if (playingSynth && enabled) scheduleMelody();
+                }, loopMs);
+            }
+
+            function startSynth() {
+                if (!ensureCtx()) return false;
+                if (playingSynth) return true;
+                playingSynth = true;
+                setStatus('音乐：铃儿响叮当');
+                scheduleMelody();
+                return true;
+            }
+
+            function stopSynth() {
+                playingSynth = false;
+                if (loopTimer) {
+                    clearTimeout(loopTimer);
+                    loopTimer = null;
+                }
+            }
+
+            async function playFile() {
+                if (!audioEl || !audioEl.src) return false;
+                try {
+                    audioEl.volume = 0.6;
+                    await audioEl.play();
+                    return true;
+                } catch (e) {
+                    console.warn('音乐文件播放失败：', e);
+                    return false;
+                }
+            }
+
+            function useBlob(blob) {
+                if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+                objUrl = URL.createObjectURL(blob);
+                audioEl.src = objUrl;
+                audioEl.load();
+                usingFile = true;
+            }
+
+            return {
+                async init() {
+                    audioEl = document.getElementById('bgm');
+                },
+
+                // 必须在点击事件里同步调用一次，保证浏览器放行
+                startSync() {
+                    enabled = true;
+                    startSynth();
+                },
+
+                // 之后异步检查有没有用户存的音乐，有就换成那首
+                async loadSavedMusic() {
+                    const blob = await PhotoStore.getMusic();
+                    if (!blob) return false;
+                    useBlob(blob);
+                    const ok = await playFile();
+                    if (ok) {
+                        stopSynth();
+                        setStatus('音乐：我的音乐');
+                    }
+                    return ok;
+                },
+
+                async setFile(file) {
+                    const saved = await PhotoStore.setMusic(file);
+                    useBlob(file);
+                    const ok = await playFile();
+                    if (ok) {
+                        stopSynth();
+                        setStatus(saved ? '音乐：我的音乐' : '音乐：我的音乐（本次有效）');
+                    } else {
+                        startSynth();
+                        setStatus('音乐：铃儿响叮当');
+                    }
+                },
+
+                toggle() {
+                    enabled = !enabled;
+                    if (enabled) {
+                        if (usingFile && audioEl && audioEl.src) {
+                            playFile().then(ok => {
+                                if (!ok) startSynth();
+                            });
+                        } else {
+                            startSynth();
+                        }
+                    } else {
+                        if (audioEl) audioEl.pause();
+                        stopSynth();
+                        setStatus('音乐：关');
+                    }
+                    return enabled;
+                }
+            };
+        })();
+
+        /* =========================================================
+           三、三维场景
+           ========================================================= */
+        async function init() {
+            await PhotoStore.init();
+            await Music.init();
+
+            initThree();
+            setupEnvironment();
+            setupLights();
+            createTextures();
+            createParticles();
+            createDust();
+
+            // 只恢复本机保存过的照片，没有任何示例图
+            const count = await restoreSavedPhotos();
+            updateStoreHint(count);
+
+            setupPostProcessing();
+            setupEvents();
+            await initMediaPipe();
+
+            const loader = document.getElementById('loader');
+            loader.style.opacity = 0;
+            setTimeout(() => loader.remove(), 800);
+
+            animate();
+        }
+
+        async function restoreSavedPhotos() {
+            let list = [];
+            try {
+                list = await PhotoStore.getPhotos();
+            } catch (e) {
+                console.warn('读取已保存照片失败', e);
+            }
+            if (!list || !list.length) return 0;
+
+            const loader = new THREE.TextureLoader();
+            let count = 0;
+
+            for (const item of list) {
+                let url = null;
+                if (item.blob) {
+                    url = URL.createObjectURL(item.blob);
+                } else if (item.dataUrl) {
+                    url = item.dataUrl;
+                }
+                if (!url) continue;
+
+                await new Promise((resolve) => {
+                    loader.load(url,
+                        (t) => {
+                            t.colorSpace = THREE.SRGBColorSpace;
+                            addPhotoToScene(t);
+                            count++;
+                            resolve();
+                        },
+                        undefined,
+                        () => resolve()
+                    );
+                });
+            }
+            return count;
+        }
+
+        function updateStoreHint(savedCount) {
+            const el = document.getElementById('store-hint');
+            if (!el) return;
+            el.classList.remove('warn');
+
+            if (!savedCount) {
+                el.textContent = '还没有照片，点右上角“选择照片”或“选择文件夹”';
+                return;
+            }
+
+            const how = PhotoStore.mode === 'idb' ? 'IndexedDB' : (PhotoStore.mode === 'ls' ? '浏览器本地存储' : '未启用');
+            el.textContent = `已保存 ${savedCount} 张 · 存储方式：${how} · 重新打开还在`;
+        }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(CONFIG.colors.bg);
+            scene.fog = new THREE.FogExp2(CONFIG.colors.bg, 0.01);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, CONFIG.camera.z);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            renderer.toneMappingExposure = 2.2;
+            container.appendChild(renderer.domElement);
+
+            mainGroup = new THREE.Group();
+            scene.add(mainGroup);
+        }
+
+        function setupEnvironment() {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+
+            const innerLight = new THREE.PointLight(0xffaa00, 2, 20);
+            innerLight.position.set(0, 5, 0);
+            mainGroup.add(innerLight);
+
+            const spotGold = new THREE.SpotLight(0xffcc66, 1200);
+            spotGold.position.set(30, 40, 40);
+            spotGold.angle = 0.5;
+            spotGold.penumbra = 0.5;
+            scene.add(spotGold);
+
+            const spotBlue = new THREE.SpotLight(0x6688ff, 600);
+            spotBlue.position.set(-30, 20, -30);
+            scene.add(spotBlue);
+
+            const fill = new THREE.DirectionalLight(0xffeebb, 0.8);
+            fill.position.set(0, 0, 50);
+            scene.add(fill);
+        }
+
+        function setupPostProcessing() {
+            const renderScene = new RenderPass(scene, camera);
+            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = 0.7;
+            bloomPass.strength = 0.45;
+            bloomPass.radius = 0.4;
+
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+        }
+
+        function createTextures() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#880000';
+            ctx.beginPath();
+            for (let i = -128; i < 256; i += 32) {
+                ctx.moveTo(i, 0); ctx.lineTo(i + 32, 128); ctx.lineTo(i + 16, 128); ctx.lineTo(i - 16, 0);
+            }
+            ctx.fill();
+            caneTexture = new THREE.CanvasTexture(canvas);
+            caneTexture.wrapS = THREE.RepeatWrapping;
+            caneTexture.wrapT = THREE.RepeatWrapping;
+            caneTexture.repeat.set(3, 3);
+        }
+
+        class Particle {
+            constructor(mesh, type, isDust = false) {
+                this.mesh = mesh;
+                this.type = type;
+                this.isDust = isDust;
+
+                this.posTree = new THREE.Vector3();
+                this.posScatter = new THREE.Vector3();
+                this.baseScale = mesh.scale.x;
+
+                const speedMult = (type === 'PHOTO') ? 0.3 : 2.0;
+
+                this.spinSpeed = new THREE.Vector3(
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult
+                );
+
+                this.calculatePositions();
+            }
+
+            calculatePositions() {
+                if (this.type === 'PHOTO') {
+                    this.posTree.set(0, 0, 0);
+                    const rScatter = 8 + Math.random() * 12;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    this.posScatter.set(
+                        rScatter * Math.sin(phi) * Math.cos(theta),
+                        rScatter * Math.sin(phi) * Math.sin(theta),
+                        rScatter * Math.cos(phi)
+                    );
+                    return;
+                }
+
+                const h = CONFIG.particles.treeHeight;
+                const halfH = h / 2;
+                let t = Math.random();
+                t = Math.pow(t, 0.8);
+                const y = (t * h) - halfH;
+
+                let rMax = CONFIG.particles.treeRadius * (1.0 - t);
+                if (rMax < 0.5) rMax = 0.5;
+
+                const angle = t * 50 * Math.PI + Math.random() * Math.PI;
+                const r = rMax * (0.8 + Math.random() * 0.4);
+                this.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+
+                let rScatter = this.isDust ? (12 + Math.random() * 20) : (8 + Math.random() * 12);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                this.posScatter.set(
+                    rScatter * Math.sin(phi) * Math.cos(theta),
+                    rScatter * Math.sin(phi) * Math.sin(theta),
+                    rScatter * Math.cos(phi)
+                );
+            }
+
+            update(dt, mode, focusTargetMesh) {
+                let target = this.posTree;
+
+                if (mode === 'SCATTER') target = this.posScatter;
+                else if (mode === 'FOCUS') {
+                    if (this.mesh === focusTargetMesh) {
+                        const desiredWorldPos = new THREE.Vector3(0, 2, 35);
+                        const invMatrix = new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();
+                        target = desiredWorldPos.applyMatrix4(invMatrix);
+                    } else {
+                        target = this.posScatter;
+                    }
+                }
+
+                const lerpSpeed = (mode === 'FOCUS' && this.mesh === focusTargetMesh) ? 5.0 : 2.0;
+                this.mesh.position.lerp(target, lerpSpeed * dt);
+
+                if (mode === 'SCATTER') {
+                    this.mesh.rotation.x += this.spinSpeed.x * dt;
+                    this.mesh.rotation.y += this.spinSpeed.y * dt;
+                    this.mesh.rotation.z += this.spinSpeed.z * dt;
+                } else if (mode === 'TREE') {
+                    if (this.type === 'PHOTO') {
+                        this.mesh.lookAt(0, this.mesh.position.y, 0);
+                        this.mesh.rotateY(Math.PI);
+                    } else {
+                        this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, 0, dt);
+                        this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, 0, dt);
+                        this.mesh.rotation.y += 0.5 * dt;
+                    }
+                }
+
+                if (mode === 'FOCUS' && this.mesh === focusTargetMesh) {
+                    this.mesh.lookAt(camera.position);
+                }
+
+                let s = this.baseScale;
+                if (this.isDust) {
+                    s = this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
+                    if (mode === 'TREE') s = 0;
+                } else if (mode === 'SCATTER' && this.type === 'PHOTO') {
+                    s = this.baseScale * 2.5;
+                } else if (mode === 'FOCUS') {
+                    if (this.mesh === focusTargetMesh) s = 4.5;
+                    else s = this.baseScale * 0.8;
+                }
+
+                this.mesh.scale.lerp(new THREE.Vector3(s, s, s), 4 * dt);
+            }
+        }
+
+        function updatePhotoLayout() {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            const count = photos.length;
+            if (count === 0) return;
+
+            const h = CONFIG.particles.treeHeight * 0.9;
+            const bottomY = -h / 2;
+            const stepY = h / count;
+            const loops = 3;
+
+            photos.forEach((p, i) => {
+                const y = bottomY + stepY * i + stepY / 2;
+                const fullH = CONFIG.particles.treeHeight;
+                const normalizedH = (y + fullH / 2) / fullH;
+
+                let rMax = CONFIG.particles.treeRadius * (1.0 - normalizedH);
+                if (rMax < 1.0) rMax = 1.0;
+
+                const r = rMax + 3.0;
+                const angle = normalizedH * Math.PI * 2 * loops + (Math.PI / 4);
+
+                p.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+            });
+        }
+
+        function createParticles() {
+            const sphereGeo = new THREE.SphereGeometry(0.5, 32, 32);
+            const boxGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, 0.3, 0),
+                new THREE.Vector3(0.1, 0.5, 0), new THREE.Vector3(0.3, 0.4, 0)
+            ]);
+            const candyGeo = new THREE.TubeGeometry(curve, 16, 0.08, 8, false);
+
+            const goldMat = new THREE.MeshStandardMaterial({
+                color: CONFIG.colors.champagneGold,
+                metalness: 1.0, roughness: 0.1,
+                envMapIntensity: 2.0,
+                emissive: 0x443300,
+                emissiveIntensity: 0.3
+            });
+
+            const greenMat = new THREE.MeshStandardMaterial({
+                color: CONFIG.colors.deepGreen,
+                metalness: 0.2, roughness: 0.8,
+                emissive: 0x002200,
+                emissiveIntensity: 0.2
+            });
+
+            const redMat = new THREE.MeshPhysicalMaterial({
+                color: CONFIG.colors.accentRed,
+                metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
+                emissive: 0x330000
+            });
+
+            const candyMat = new THREE.MeshStandardMaterial({ map: caneTexture, roughness: 0.4 });
+
+            for (let i = 0; i < CONFIG.particles.count; i++) {
+                const rand = Math.random();
+                let mesh, type;
+
+                if (rand < 0.40) {
+                    mesh = new THREE.Mesh(boxGeo, greenMat);
+                    type = 'BOX';
+                } else if (rand < 0.70) {
+                    mesh = new THREE.Mesh(boxGeo, goldMat);
+                    type = 'GOLD_BOX';
+                } else if (rand < 0.92) {
+                    mesh = new THREE.Mesh(sphereGeo, goldMat);
+                    type = 'GOLD_SPHERE';
+                } else if (rand < 0.97) {
+                    mesh = new THREE.Mesh(sphereGeo, redMat);
+                    type = 'RED';
+                } else {
+                    mesh = new THREE.Mesh(candyGeo, candyMat);
+                    type = 'CANE';
+                }
+
+                const s = 0.4 + Math.random() * 0.5;
+                mesh.scale.set(s, s, s);
+                mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+
+                mainGroup.add(mesh);
+                particleSystem.push(new Particle(mesh, type, false));
+            }
+
+            const starShape = new THREE.Shape();
+            const points = 5;
+            const outerRadius = 1.5;
+            const innerRadius = 0.7;
+
+            for (let i = 0; i < points * 2; i++) {
+                const angle = (i * Math.PI) / points + Math.PI / 2;
+                const r = (i % 2 === 0) ? outerRadius : innerRadius;
+                const x = Math.cos(angle) * r;
+                const y = Math.sin(angle) * r;
+                if (i === 0) starShape.moveTo(x, y);
+                else starShape.lineTo(x, y);
+            }
+            starShape.closePath();
+
+            const starGeo = new THREE.ExtrudeGeometry(starShape, {
+                depth: 0.4,
+                bevelEnabled: true,
+                bevelThickness: 0.1,
+                bevelSize: 0.1,
+                bevelSegments: 2
+            });
+            starGeo.center();
+
+            const starMat = new THREE.MeshStandardMaterial({
+                color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.0,
+                metalness: 1.0, roughness: 0
+            });
+            const star = new THREE.Mesh(starGeo, starMat);
+            star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
+            mainGroup.add(star);
+
+            mainGroup.add(photoMeshGroup);
+        }
+
+        function createDust() {
+            const geo = new THREE.TetrahedronGeometry(0.08, 0);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
+
+            for (let i = 0; i < CONFIG.particles.dustCount; i++) {
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.scale.setScalar(0.5 + Math.random());
+                mainGroup.add(mesh);
+                particleSystem.push(new Particle(mesh, 'DUST', true));
+            }
+        }
+
+        function addPhotoToScene(texture) {
+            const frameGeo = new THREE.BoxGeometry(1.4, 1.4, 0.05);
+            const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.champagneGold, metalness: 1.0, roughness: 0.1 });
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+
+            let width = 1.2;
+            let height = 1.2;
+
+            if (texture.image) {
+                const aspect = texture.image.width / texture.image.height;
+                if (aspect > 1) {
+                    width = 1.2;
+                    height = width / aspect;
+                } else {
+                    height = 1.2;
+                    width = height * aspect;
+                }
+            }
+
+            const photoGeo = new THREE.PlaneGeometry(width, height);
+            const photoMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+            const photo = new THREE.Mesh(photoGeo, photoMat);
+            photo.position.z = 0.04;
+
+            const group = new THREE.Group();
+            group.add(frame);
+            group.add(photo);
+
+            frame.scale.set(Math.max(width, 0.35) / 1.2, Math.max(height, 0.35) / 1.2, 1);
+
+            const s = 0.8;
+            group.scale.set(s, s, s);
+
+            photoMeshGroup.add(group);
+            particleSystem.push(new Particle(group, 'PHOTO', false));
+
+            updatePhotoLayout();
+        }
+
+        function countPhotos() {
+            return particleSystem.filter(p => p.type === 'PHOTO').length;
+        }
+
+        async function handleImageUpload(e) {
+            const files = e.target.files;
+            if (!files || !files.length) return;
+
+            const list = Array.from(files).filter(f => f.type.startsWith('image/'));
+            const hint = document.getElementById('store-hint');
+            let savedCount = 0;
+            let failed = 0;
+
+            for (const f of list) {
+                let saved = false;
+                try {
+                    saved = await PhotoStore.addPhoto(f, f.name);
+                } catch (err) {
+                    console.warn('保存失败：', f.name, err);
+                }
+                if (saved) savedCount++; else failed++;
+
+                const url = URL.createObjectURL(f);
+                new THREE.TextureLoader().load(url, (t) => {
+                    t.colorSpace = THREE.SRGBColorSpace;
+                    addPhotoToScene(t);
+                });
+            }
+
+            if (failed > 0) {
+                updateStoreHint(countPhotos());
+                if (hint) {
+                    hint.classList.add('warn');
+                    hint.textContent = `有 ${failed} 张没能存进本机（空间不足或浏览器限制）· 本次仍会显示，但下次打开可能不在`;
+                }
+            } else {
+                updateStoreHint(countPhotos());
+            }
+
+            e.target.value = '';
+        }
+
+        async function clearAllPhotos() {
+            await PhotoStore.clearPhotos();
+
+            const toRemove = particleSystem.filter(p => p.type === 'PHOTO');
+            toRemove.forEach(p => {
+                photoMeshGroup.remove(p.mesh);
+                p.mesh.traverse(obj => {
+                    if (obj.geometry) obj.geometry.dispose();
+                    if (obj.material) {
+                        if (obj.material.map) obj.material.map.dispose();
+                        obj.material.dispose();
+                    }
+                });
+            });
+            particleSystem = particleSystem.filter(p => p.type !== 'PHOTO');
+
+            updateStoreHint(0);
+        }
+
+        // --- MEDIAPIPE ---
+        async function initMediaPipe() {
+            video = document.getElementById('webcam');
+            webcamCanvas = document.getElementById('webcam-preview');
+            webcamCtx = webcamCanvas.getContext('2d');
+
+            webcamCanvas.width = 280;
+            webcamCanvas.height = 210;
+
+            const vision = await FilesetResolver.forVisionTasks(
+                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+            );
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 1
+            });
+
+            if (navigator.mediaDevices?.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = stream;
+                    video.addEventListener("loadeddata", predictWebcam);
+                } catch (e) {
+                    console.warn("Webcam access denied or not available");
+                    document.getElementById('webcam-wrapper').style.display = 'none';
+                }
+            }
+        }
+
+        let lastVideoTime = -1;
+        async function predictWebcam() {
+            if (video.currentTime !== lastVideoTime) {
+                lastVideoTime = video.currentTime;
+                if (handLandmarker) {
+                    const result = handLandmarker.detectForVideo(video, performance.now());
+                    processGestures(result);
+                }
+            }
+            requestAnimationFrame(predictWebcam);
+        }
+
+        function processGestures(result) {
+            if (result.landmarks && result.landmarks.length > 0) {
+                STATE.hand.detected = true;
+                const lm = result.landmarks[0];
+                STATE.hand.x = (lm[9].x - 0.5) * 2;
+                STATE.hand.y = (lm[9].y - 0.5) * 2;
+
+                const thumb = lm[4]; const index = lm[8]; const wrist = lm[0];
+                const pinchDist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+                const tips = [lm[8], lm[12], lm[16], lm[20]];
+                let avgDist = 0;
+                tips.forEach(t => avgDist += Math.hypot(t.x - wrist.x, t.y - wrist.y));
+                avgDist /= 4;
+
+                if (pinchDist < 0.05) {
+                    if (STATE.mode !== 'FOCUS') {
+                        STATE.mode = 'FOCUS';
+                        const photos = particleSystem.filter(p => p.type === 'PHOTO');
+                        if (photos.length) STATE.focusTarget = photos[Math.floor(Math.random() * photos.length)].mesh;
+                    }
+                } else if (avgDist < 0.25) {
+                    STATE.mode = 'TREE';
+                    STATE.focusTarget = null;
+                } else if (avgDist > 0.4) {
+                    STATE.mode = 'SCATTER';
+                    STATE.focusTarget = null;
+                }
+            } else {
+                STATE.hand.detected = false;
+            }
+        }
+
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            document.getElementById('file-input').addEventListener('change', handleImageUpload);
+            document.getElementById('folder-input').addEventListener('change', handleImageUpload);
+
+            document.getElementById('music-input').addEventListener('change', async (e) => {
+                const f = e.target.files && e.target.files[0];
+                if (!f) return;
+                await Music.setFile(f);
+                e.target.value = '';
+            });
+
+            document.getElementById('music-toggle').addEventListener('click', (e) => {
+                e.stopPropagation();
+                Music.toggle();
+            });
+
+            document.getElementById('clear-photos').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (confirm('清空后，已保存的照片会从本机删除，确定吗？')) {
+                    clearAllPhotos();
+                }
+            });
+
+            // 关键：在点击的同步阶段就把音乐起起来，之后再去读存的音乐文件
+            const enterScreen = document.getElementById('enter-screen');
+            const enterBtn = document.getElementById('enter-btn');
+            enterBtn.addEventListener('click', () => {
+                Music.startSync();                 // 同步发声，不等任何 await
+                enterScreen.classList.add('enter-gone');
+                setTimeout(() => enterScreen.remove(), 1000);
+                Music.loadSavedMusic();            // 有自己存过的歌就切过去
+            });
+
+            window.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                if (key === 'h') {
+                    const controls = document.querySelector('.controls-wrapper');
+                    if (controls) controls.classList.toggle('ui-hidden');
+
+                    const webcam = document.getElementById('webcam-wrapper');
+                    if (webcam) webcam.classList.toggle('ui-hidden');
+                }
+                if (key === 'm') {
+                    Music.toggle();
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+                const targetRotY = STATE.hand.x * Math.PI * 0.9;
+                const targetRotX = STATE.hand.y * Math.PI * 0.25;
+                STATE.rotation.y += (targetRotY - STATE.rotation.y) * 3.0 * dt;
+                STATE.rotation.x += (targetRotX - STATE.rotation.x) * 3.0 * dt;
+            } else {
+                if (STATE.mode === 'TREE') {
+                    STATE.rotation.y += 0.3 * dt;
+                    STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
+                } else {
+                    STATE.rotation.y += 0.1 * dt;
+                }
+            }
+
+            mainGroup.rotation.y = STATE.rotation.y;
+            mainGroup.rotation.x = STATE.rotation.x;
+
+            particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
+            composer.render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
